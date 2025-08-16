@@ -1,20 +1,37 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect } from 'react'
+import { StatusBar } from 'expo-status-bar'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import AppNavigator from './src/navigation/AppNavigator'
+import ErrorBoundary from './src/components/ui/ErrorBoundary'
+import { sentryService } from './src/services/monitoring/SentryService'
+import { useAuth } from './src/hooks/useAuth'
+
+// Initialize Sentry
+sentryService.init()
 
 export default function App() {
-  return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
-  );
-}
+  const { user, profile } = useAuth()
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+  // Set user context in Sentry when user changes
+  useEffect(() => {
+    if (user && profile) {
+      sentryService.setUser({
+        id: user.id,
+        email: user.email || undefined,
+        role: profile.role,
+        name: profile.full_name,
+      })
+    } else {
+      sentryService.clearUser()
+    }
+  }, [user, profile])
+
+  return (
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <StatusBar style="auto" />
+        <AppNavigator />
+      </SafeAreaProvider>
+    </ErrorBoundary>
+  )
+}
